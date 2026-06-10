@@ -100,3 +100,38 @@ Refinement prompt structure that fixed it (3 parts):
 
 Result: kept the None fix, removed try/except, added "if name/qty not in item: continue".
 Note: behavior now skips malformed items silently instead of swallowing everything - an improvement, more predictable.
+
+## PR review vs Chat review
+PR review (Copilot on the PR):
+- Scope: only the 1-file diff (format_currency change) + nearby code.
+- What it caught: focused on the changed function. [fill in Copilot's actual comment - e.g. "no issues" or a small nit like negative-amount handling / type hint].
+- Blind to: the rest of the repo. It never mentioned the double-tax bug, the ÷10000 discount, mutable defaults, or bare except - because none of those were in the diff.
+Chat #codebase review (earlier):
+- Scope: whole repository.
+- What it caught: the big cross-file bugs - double tax (tax in 2 places), ÷10000 discount, mutable defaults in inventory + orders, bare except, dead code.
+- Blind to: the intent of any specific change. It reviews the repo as-is, not "what does this PR do".
+Why each caught what it caught:
+- PR review is diff-scoped: deep on the change, narrow on everything else. Great for "is this change safe", useless for "is the whole repo healthy".
+- Chat #codebase is repo-scoped: wide on systemic issues, no notion of a specific change. Great for an inherited-codebase triage, weak for reviewing one focused edit.
+- Takeaway: pick the scope to the question. Reviewing a PR -> PR review. Auditing a codebase -> #codebase. For important work, run both.
+
+## Instructions-file impact
+
+Setup: .github/instructions/review.instructions.md, applyTo "**/*.py", scoped to error handling only, explicitly "ignore naming/formatting/docs/performance".
+
+Test 1 - broad prompt ("correctness, consistency, code quality, documentation"):
+- Copilot read the file (visible in trace) but the scoping did NOT take.
+- Output = full wide review, all categories present (docs, naming, dead code, float-equality) - all the things the file said to ignore.
+- Only effect: error-handling findings slightly sharper.
+- Cause: broad prompt overrode the narrow file ("review for everything and also X" -> "everything").
+
+Test 2 - neutral prompt ("Review this repository."):
+- File bit harder. Output ordered by SEVERITY, and all the High items were error-handling (None->TypeError, no qty validation, mutable default).
+- It even acknowledged my fix: "now avoids broad exception swallowing, but still assumes dict-like entries" - pointed at the remaining error-handling gap (non-dict bulk items).
+- BUT other concerns (naming, print side-effect, stale docstring, dead code, README) were still listed, just demoted to Medium/Low. Not suppressed.
+
+Conclusion on reliability:
+- Instruction-scoped reviews shift EMPHASIS, not MEMBERSHIP. They re-order and re-prioritize toward the target concern; they do NOT reliably exclude other concerns, even when told to.
+- Strength of steering depends on the prompt. A broad prompt cancels the file; a neutral prompt lets it lead.
+- For a truly narrow review, the prompt AND the file must agree, and even then expect demoted-not-removed other findings.
+- Was it worth it? For getting error handling to the top: yes (Test 2 surfaced the real High-severity bugs first). For a clean single-concern-only review: no - the broader review still leaked through. The lab's "sometimes the broader review is more useful" holds.
