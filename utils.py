@@ -15,15 +15,8 @@ def calculate_discount(price, discount_percent):
 
 
 def format_currency(amount):
-    """Format a numeric amount as a dollar currency string.
-
-    Args:
-        amount: Numeric value to format.
-
-    Returns:
-        A string prefixed with '$' and rounded to two decimal places.
-    """
-    return "$" + str(round(amount, 2))
+   """Format ``amount`` as a two-decimal-place dollar string."""
+   return f"${amount:.2f}"
 
 
 def unused_helper(value):
